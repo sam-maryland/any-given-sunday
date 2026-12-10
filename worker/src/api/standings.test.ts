@@ -126,6 +126,15 @@ describe("standingsPayload", () => {
     expect(payloadFor(LeagueStatus.Complete, season).playoffCutoff).toBeNull();
   });
 
+  it("flags whether any playoff game has been played", () => {
+    expect(payloadFor(LeagueStatus.InProgress, season).hasPlayoffGames).toBe(false);
+
+    const playoff = { ...game(4, "a", "c", 100, 90), is_playoff: true, playoff_round: "semifinal" };
+    const payload = payloadFor(LeagueStatus.InProgress, [...season, playoff]);
+    expect(payload.hasPlayoffGames).toBe(true);
+    expect(payload.usedPlayoffResults).toBe(false);
+  });
+
   it("passes through the playoff-results caveat for completed seasons", () => {
     const payload = payloadFor(LeagueStatus.Complete, season);
 

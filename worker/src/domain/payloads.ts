@@ -54,6 +54,8 @@ export interface StandingsPayload {
    * caveat the Discord command does.
    */
   usedPlayoffResults: boolean;
+  /** Whether any playoff game has been played, so a live season's bracket can show them. */
+  hasPlayoffGames: boolean;
   /** Teams above this index are in playoff position, while a season is live. */
   playoffCutoff: number | null;
   /** Teams that make the playoffs, live or not. */
@@ -138,6 +140,7 @@ export function standingsPayload(input: PayloadInput): StandingsPayload {
     year: league.year,
     status: league.status,
     usedPlayoffResults: result.usedPlayoffResults,
+    hasPlayoffGames: matchups.some((m) => m.is_playoff),
     playoffCutoff: league.status === LeagueStatus.InProgress ? format.playoffTeams : null,
     playoffTeams: format.playoffTeams,
     placementGamesThrough: format.placementGamesThrough,
