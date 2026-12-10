@@ -20,6 +20,7 @@ import { DraftPick, League, LeagueStatus, Player, Transaction, User, UserMap } f
 import { LeagueData, LeagueNotFoundError, LoadProgress, SeasonData, loadLeague, parseLeagueId } from "./league";
 import { UserLeague, UserNotFoundError, findUserLeagues, parseUsername } from "./userLeagues";
 
+export { liveBracket } from "../domain/playoffBracket";
 export { LeagueNotFoundError, UserNotFoundError, findUserLeagues, loadLeague, parseLeagueId, parseUsername };
 export type { LeagueData, LoadProgress, UserLeague };
 

@@ -1318,7 +1318,7 @@
     </div>
 
     <script type="module">
-      import { LeagueNotFoundError, UserNotFoundError, findUserLeagues, loadLeague, parseLeagueId, parseUsername, standingsFor } from "/app.js";
+      import { LeagueNotFoundError, UserNotFoundError, findUserLeagues, liveBracket, loadLeague, parseLeagueId, parseUsername, standingsFor } from "/app.js";
       import { currentLeague, forgetLeague, leagueId, recentLeagues, saveLeagues, titleSuffix } from "/site.js";
 
       // ---------- Small DOM helper. Team names are user-supplied, so every
@@ -1696,7 +1696,13 @@
         const meta = [
           h("span", { class: `pill${live ? " live" : ""}` }, live ? "Live" : "Final"),
         ];
-        if (data.throughWeek) meta.push(h("span", null, live ? `Through week ${data.throughWeek}` : `${data.throughWeek} weeks`));
+        const bracket = liveBracketOf(data);
+        if (bracket?.roundsComplete) {
+          const done = bracket.roundsComplete === bracket.rounds.length ? "Final" : `Round ${bracket.roundsComplete}`;
+          meta.push(h("span", null, `Playoffs – ${done} complete`));
+        } else if (data.throughWeek) {
+          meta.push(h("span", null, live ? `Through week ${data.throughWeek}` : `${data.throughWeek} weeks`));
+        }
         if (live) {
           const when = new Date(data.syncedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
           meta.push(h("span", { class: "dot", "aria-hidden": "true" }), h("span", null, `Synced ${when}`));
@@ -1815,6 +1821,19 @@
       const roundTitle = (fromFinal) => ["Finals", "Semifinals", "Quarterfinals"][fromFinal] ?? "First round";
       const ROUND_KEY = ["final", "semifinal", "quarterfinal"];
 
+      // A live season's bracket once its playoffs have started: the games
+      // played, and who is through to the rounds still to come.
+      function liveBracketOf(data) {
+        if (data.status === "COMPLETE" || !data.hasPlayoffGames) return null;
+        const { byes } = bracketShape(data.playoffTeams);
+        const byeTeams = data.standings
+          .filter((r) => r.seed <= byes)
+          .sort((a, b) => a.seed - b.seed)
+          .map((r) => r.userId);
+        const seeds = new Map(data.standings.map((r) => [r.userId, r.seed]));
+        return liveBracket(data.playoffTeams, byeTeams, playoffGames(data.standings), (id) => seeds.get(id) ?? Infinity);
+      }
+
       function renderBracket(data) {
         const rows = data.standings;
         const bySeed = new Map(rows.map((r) => [r.seed, r]));
@@ -1833,17 +1852,21 @@
         const match = (label, a, b) => h("div", { class: "match" }, label ? h("div", { class: "tag-line" }, label) : null, a, b);
         const round = (title, games) => h("div", { class: "round" }, h("h4", null, title), h("div", { class: "games" }, games));
 
+        // Seeds stay off the games of a finished season's bracket, as before.
+        // A bracket still being played shows them, as the projected one does.
+        const played = (g, showSeed = false) => {
+          const a = byId.get(g.a);
+          const b = byId.get(g.b);
+          const [w, l] = g.aPts >= g.bPts ? [[a, g.aPts], [b, g.bPts]] : [[b, g.bPts], [a, g.aPts]];
+          return [side(w[0], w[1], "won", showSeed), side(l[0], l[1], "lost", showSeed)];
+        };
+
         const { rounds, byes, firstRound } = bracketShape(data.playoffTeams);
         const games = data.usedPlayoffResults ? playoffGames(rows) : [];
+        const live = liveBracketOf(data);
         let columns;
 
         if (games.length) {
-          const played = (g) => {
-            const a = byId.get(g.a);
-            const b = byId.get(g.b);
-            const [w, l] = g.aPts >= g.bPts ? [[a, g.aPts], [b, g.bPts]] : [[b, g.bPts], [a, g.aPts]];
-            return [side(w[0], w[1], "won", false), side(l[0], l[1], "lost", false)];
-          };
           const of = (key) => games.filter((g) => g.round === key);
           columns = [];
           for (let fromFinal = rounds - 1; fromFinal >= 1; fromFinal--) {
@@ -1857,6 +1880,19 @@
             ]),
           );
           $("bracket-label").textContent = String(data.year);
+        } else if (live) {
+          const known = (id) => (id ? side(byId.get(id), "", null, true) : side(null, "TBD", null));
+          const thirdPlace = playoffGames(rows).filter((g) => g.round === "third_place");
+          columns = live.rounds.map((r) => {
+            const label = r.fromFinal === 0 ? "Final" : null;
+            const matches = [
+              ...r.played.map((g) => match(label, ...played(g, true))),
+              ...r.upcoming.map(([a, b]) => match(label, known(a), known(b))),
+            ];
+            if (r.fromFinal === 0) matches.push(...thirdPlace.map((g) => match("3rd place", ...played(g, true))));
+            return round(roundTitle(r.fromFinal), matches);
+          });
+          $("bracket-label").textContent = "In progress";
         } else {
           const s = (n) => side(bySeed.get(n), "", null);
           const tbd = (label) => side(null, label, null);

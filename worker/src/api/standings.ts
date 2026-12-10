@@ -15,7 +15,7 @@ export { BYE_SEEDS, standingsPayload } from "../domain/payloads";
 const BROWSER_MAX_AGE_SECONDS = 300;
 // Part of the cache key. Bump it whenever StandingsPayload changes shape, so a
 // deploy never serves the new page a payload cached by the old code.
-const PAYLOAD_VERSION = "3";
+const PAYLOAD_VERSION = "4";
 const EDGE_MAX_AGE_SECONDS = 3600;
 
 function errorResponse(error: string, status: number): Response {
