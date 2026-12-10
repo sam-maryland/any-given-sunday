@@ -1852,11 +1852,13 @@
         const match = (label, a, b) => h("div", { class: "match" }, label ? h("div", { class: "tag-line" }, label) : null, a, b);
         const round = (title, games) => h("div", { class: "round" }, h("h4", null, title), h("div", { class: "games" }, games));
 
-        const played = (g) => {
+        // Seeds stay off the games of a finished season's bracket, as before.
+        // A bracket still being played shows them, as the projected one does.
+        const played = (g, showSeed = false) => {
           const a = byId.get(g.a);
           const b = byId.get(g.b);
           const [w, l] = g.aPts >= g.bPts ? [[a, g.aPts], [b, g.bPts]] : [[b, g.bPts], [a, g.aPts]];
-          return [side(w[0], w[1], "won", false), side(l[0], l[1], "lost", false)];
+          return [side(w[0], w[1], "won", showSeed), side(l[0], l[1], "lost", showSeed)];
         };
 
         const { rounds, byes, firstRound } = bracketShape(data.playoffTeams);
@@ -1879,15 +1881,15 @@
           );
           $("bracket-label").textContent = String(data.year);
         } else if (live) {
-          const known = (id) => (id ? side(byId.get(id), "", null, false) : side(null, "TBD", null));
+          const known = (id) => (id ? side(byId.get(id), "", null, true) : side(null, "TBD", null));
           const thirdPlace = playoffGames(rows).filter((g) => g.round === "third_place");
           columns = live.rounds.map((r) => {
             const label = r.fromFinal === 0 ? "Final" : null;
             const matches = [
-              ...r.played.map((g) => match(label, ...played(g))),
+              ...r.played.map((g) => match(label, ...played(g, true))),
               ...r.upcoming.map(([a, b]) => match(label, known(a), known(b))),
             ];
-            if (r.fromFinal === 0) matches.push(...thirdPlace.map((g) => match("3rd place", ...played(g))));
+            if (r.fromFinal === 0) matches.push(...thirdPlace.map((g) => match("3rd place", ...played(g, true))));
             return round(roundTitle(r.fromFinal), matches);
           });
           $("bracket-label").textContent = "In progress";
